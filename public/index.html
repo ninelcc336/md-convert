@@ -1,0 +1,486 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Markdown Converter</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --slate-50: #f8fafc;
+    --slate-100: #f1f5f9;
+    --slate-200: #e2e8f0;
+    --slate-300: #cbd5e1;
+    --slate-400: #94a3b8;
+    --slate-500: #64748b;
+    --slate-600: #475569;
+    --slate-700: #334155;
+    --slate-800: #1e293b;
+    --slate-900: #0f172a;
+    --blue-500: #3b82f6;
+    --blue-600: #2563eb;
+    --blue-700: #1d4ed8;
+    --emerald-500: #10b981;
+    --emerald-600: #059669;
+    --red-500: #ef4444;
+    --radius-sm: 6px;
+    --radius-md: 8px;
+    --radius-lg: 12px;
+    --shadow-sm: 0 1px 2px rgba(0,0,0,.05);
+    --shadow-md: 0 4px 6px -1px rgba(0,0,0,.07), 0 2px 4px -2px rgba(0,0,0,.05);
+    --shadow-lg: 0 10px 15px -3px rgba(0,0,0,.08), 0 4px 6px -4px rgba(0,0,0,.04);
+    --transition: 160ms cubic-bezier(.4,0,.2,1);
+  }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+    background: var(--slate-100);
+    color: var(--slate-800);
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  /* ── Header ── */
+  .app-header {
+    background: var(--slate-900);
+    color: #fff;
+    padding: 0 24px;
+    height: 52px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    box-shadow: var(--shadow-md);
+    z-index: 10;
+    flex-shrink: 0;
+  }
+  .app-header .logo {
+    font-size: 17px;
+    font-weight: 700;
+    letter-spacing: -0.3px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .app-header .logo svg { width: 22px; height: 22px; }
+  .app-header .badge {
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--slate-400);
+    background: rgba(255,255,255,.08);
+    padding: 3px 10px;
+    border-radius: 20px;
+    letter-spacing: 0.2px;
+  }
+  .app-header .actions { margin-left: auto; display: flex; gap: 8px; }
+  .app-header .ghost-btn {
+    background: rgba(255,255,255,.08);
+    color: var(--slate-300);
+    border: none;
+    padding: 6px 14px;
+    border-radius: var(--radius-sm);
+    font-size: 13px;
+    cursor: pointer;
+    transition: all var(--transition);
+    font-weight: 500;
+  }
+  .app-header .ghost-btn:hover { background: rgba(255,255,255,.14); color: #fff; }
+
+  /* ── Main Layout ── */
+  .container { display: flex; flex: 1; overflow: hidden; }
+
+  .pane {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+  .pane-left {
+    border-right: 1px solid var(--slate-200);
+    background: #fff;
+  }
+
+  /* ── Pane Header ── */
+  .pane-header {
+    display: flex;
+    align-items: center;
+    padding: 0 20px;
+    height: 44px;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--slate-500);
+    background: var(--slate-50);
+    border-bottom: 1px solid var(--slate-200);
+    text-transform: uppercase;
+    letter-spacing: 0.8px;
+    flex-shrink: 0;
+    user-select: none;
+  }
+  .tabs { display: flex; gap: 0; height: 100%; }
+  .tab {
+    padding: 0 18px;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    cursor: pointer;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--slate-400);
+    letter-spacing: 0.8px;
+    text-transform: uppercase;
+    border-bottom: 2px solid transparent;
+    transition: all var(--transition);
+  }
+  .tab:hover { color: var(--slate-600); background: rgba(0,0,0,.02); }
+  .tab.active { color: var(--slate-800); border-bottom-color: var(--blue-500); }
+
+  /* ── Editor ── */
+  .editor-wrap {
+    flex: 1;
+    position: relative;
+    overflow: hidden;
+  }
+  textarea {
+    width: 100%;
+    height: 100%;
+    border: none;
+    resize: none;
+    padding: 20px 24px;
+    font-family: 'JetBrains Mono', 'SFMono-Regular', 'Cascadia Code', Consolas, 'Liberation Mono', Menlo, monospace;
+    font-size: 13.5px;
+    line-height: 1.75;
+    color: var(--slate-800);
+    background: #fff;
+    outline: none;
+    tab-size: 2;
+  }
+  textarea::placeholder { color: var(--slate-300); }
+
+  /* ── Preview Area ── */
+  .preview-wrap { flex: 1; position: relative; background: #fff; }
+  iframe { width: 100%; height: 100%; border: none; background: #fff; }
+  iframe.hidden { display: none; }
+
+  .txt-preview {
+    width: 100%;
+    height: 100%;
+    border: none;
+    padding: 20px 24px;
+    font-family: 'JetBrains Mono', 'SFMono-Regular', 'Cascadia Code', Consolas, 'Liberation Mono', Menlo, monospace;
+    font-size: 13.5px;
+    line-height: 1.75;
+    color: var(--slate-800);
+    background: #fff;
+    overflow: auto;
+    white-space: pre-wrap;
+    word-wrap: break-word;
+    display: none;
+  }
+  .txt-preview.visible { display: block; }
+
+  /* ── Toolbar ── */
+  .toolbar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 20px;
+    background: var(--slate-50);
+    border-top: 1px solid var(--slate-200);
+    flex-shrink: 0;
+    flex-wrap: wrap;
+  }
+  .btn-group { display: flex; gap: 0; }
+  .btn-group button { border-radius: 0; }
+  .btn-group button:first-child { border-radius: var(--radius-sm) 0 0 var(--radius-sm); }
+  .btn-group button:last-child { border-radius: 0 var(--radius-sm) var(--radius-sm) 0; }
+  .btn-group button + button { margin-left: -1px; }
+
+  button {
+    padding: 7px 16px;
+    border: 1px solid var(--slate-300);
+    border-radius: var(--radius-sm);
+    background: #fff;
+    color: var(--slate-700);
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all var(--transition);
+    white-space: nowrap;
+    outline: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    line-height: 1.4;
+  }
+  button:hover {
+    background: var(--slate-100);
+    border-color: var(--slate-400);
+  }
+  button:active { background: var(--slate-200); transform: scale(0.98); }
+  button:focus-visible {
+    box-shadow: 0 0 0 3px rgba(59,130,246,.25);
+    border-color: var(--blue-500);
+  }
+
+  button.primary {
+    background: var(--slate-900);
+    color: #fff;
+    border-color: var(--slate-900);
+    font-weight: 600;
+    box-shadow: var(--shadow-sm);
+  }
+  button.primary:hover { background: var(--slate-700); border-color: var(--slate-700); }
+  button.primary:active { background: var(--slate-800); }
+
+  button.tonal {
+    background: var(--blue-500);
+    color: #fff;
+    border-color: var(--blue-500);
+  }
+  button.tonal:hover { background: var(--blue-600); border-color: var(--blue-600); }
+
+  button.ghost {
+    background: transparent;
+    border-color: transparent;
+    color: var(--slate-500);
+  }
+  button.ghost:hover { background: var(--slate-100); color: var(--slate-800); }
+
+  .toolbar-sep {
+    width: 1px;
+    height: 22px;
+    background: var(--slate-200);
+    margin: 0 4px;
+  }
+
+  /* ── Status Toast ── */
+  .status {
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--slate-400);
+    margin-left: auto;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    opacity: 1;
+    transition: opacity 0.3s;
+  }
+  .status.success { color: var(--emerald-600); }
+  .status.error { color: var(--red-500); }
+  .status .dot {
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    background: currentColor;
+  }
+
+  /* ── Scrollbar ── */
+  ::-webkit-scrollbar { width: 8px; height: 8px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--slate-300); border-radius: 4px; }
+  ::-webkit-scrollbar-thumb:hover { background: var(--slate-400); }
+
+  /* ── Responsive: stack on narrow ── */
+  @media (max-width: 768px) {
+    .container { flex-direction: column; }
+    .pane-left { border-right: none; border-bottom: 1px solid var(--slate-200); }
+    .pane { min-height: 0; }
+    textarea { min-height: 240px; }
+    .toolbar { gap: 6px; padding: 8px 12px; }
+    button { padding: 6px 12px; font-size: 12px; }
+    .toolbar-sep { display: none; }
+  }
+</style>
+</head>
+<body>
+
+<header class="app-header">
+  <div class="logo">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>
+    md-convert
+  </div>
+  <span class="badge">在线工具</span>
+</header>
+
+<div class="container">
+  <!-- Left: Editor -->
+  <div class="pane pane-left">
+    <div class="pane-header">Markdown 编辑</div>
+    <div class="editor-wrap">
+      <textarea id="editor" spellcheck="false" placeholder="在此输入或粘贴 Markdown..."># 欢迎使用 md-convert
+
+## 功能演示
+
+这是一段**粗体**和*斜体*文本，还有~~删除线~~。
+
+### 代码块
+
+```javascript
+function greet(name) {
+  return `Hello, ${name}!`;
+}
+```
+
+### 表格
+
+| 名称 | 数量 | 单价 |
+|------|------|------|
+| 苹果 | 3 | ¥5.00 |
+| 橘子 | 5 | ¥3.50 |
+
+### 任务列表
+
+- [x] 完成功能开发
+- [ ] 编写文档
+- [ ] 测试上线
+
+> 这是一条引用。
+</textarea>
+    </div>
+    <div class="toolbar">
+      <button class="primary" onclick="doPreview()">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="5 12 10 17 19 8"/></svg>
+        预览
+      </button>
+      <span class="toolbar-sep"></span>
+      <button onclick="copyHtml()">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+        复制 HTML
+      </button>
+      <button onclick="copyTxt()">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+        复制 TXT
+      </button>
+      <span class="toolbar-sep"></span>
+      <button onclick="downloadHtml()">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+        下载 HTML
+      </button>
+      <button onclick="downloadTxt()">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+        下载 TXT
+      </button>
+      <div class="status" id="status"><span class="dot"></span>就绪</div>
+    </div>
+  </div>
+
+  <!-- Right: Preview -->
+  <div class="pane">
+    <div class="pane-header">
+      <div class="tabs">
+        <div class="tab active" data-tab="html" onclick="switchTab('html')">HTML 预览</div>
+        <div class="tab" data-tab="txt" onclick="switchTab('txt')">TXT 预览</div>
+      </div>
+    </div>
+    <div class="preview-wrap">
+      <iframe id="previewFrame"></iframe>
+      <pre id="txtPreview" class="txt-preview"></pre>
+    </div>
+  </div>
+</div>
+
+<script>
+const editor = document.getElementById('editor');
+const previewFrame = document.getElementById('previewFrame');
+const txtPreview = document.getElementById('txtPreview');
+const statusEl = document.getElementById('status');
+let lastHtml = '';
+let lastTxt = '';
+
+async function convert() {
+  const markdown = editor.value;
+  const res = await fetch('/api/convert', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ markdown })
+  });
+  if (!res.ok) throw new Error('转换失败');
+  const data = await res.json();
+  lastHtml = data.html;
+  lastTxt = data.txt;
+  return data;
+}
+
+function setStatus(text, type) {
+  statusEl.innerHTML = `<span class="dot"></span>${text}`;
+  statusEl.className = 'status' + (type ? ' ' + type : '');
+}
+
+function switchTab(tab) {
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.querySelector(`.tab[data-tab="${tab}"]`).classList.add('active');
+  if (tab === 'html') {
+    previewFrame.classList.remove('hidden');
+    txtPreview.classList.remove('visible');
+  } else {
+    previewFrame.classList.add('hidden');
+    txtPreview.classList.add('visible');
+  }
+}
+
+async function doPreview() {
+  try {
+    setStatus('转换中…');
+    await convert();
+    previewFrame.src = URL.createObjectURL(new Blob([lastHtml], { type: 'text/html' }));
+    txtPreview.textContent = lastTxt;
+    setStatus('预览已更新', 'success');
+  } catch (e) {
+    setStatus('错误: ' + e.message, 'error');
+  }
+}
+
+async function copyToClipboard(text, label) {
+  try {
+    await navigator.clipboard.writeText(text);
+    setStatus(label + ' 已复制', 'success');
+  } catch {
+    setStatus('复制失败', 'error');
+  }
+}
+
+async function copyHtml() {
+  try { await convert(); await copyToClipboard(lastHtml, 'HTML'); }
+  catch (e) { setStatus('错误: ' + e.message, 'error'); }
+}
+
+async function copyTxt() {
+  try { await convert(); await copyToClipboard(lastTxt, 'TXT'); }
+  catch (e) { setStatus('错误: ' + e.message, 'error'); }
+}
+
+function download(filename, content, type) {
+  const blob = new Blob([content], { type });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = filename;
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+
+async function downloadHtml() {
+  try {
+    await convert();
+    download('output.html', lastHtml, 'text/html');
+    setStatus('HTML 已下载', 'success');
+  } catch (e) {
+    setStatus('错误: ' + e.message, 'error');
+  }
+}
+
+async function downloadTxt() {
+  try {
+    await convert();
+    download('output.txt', lastTxt, 'text/plain');
+    setStatus('TXT 已下载', 'success');
+  } catch (e) {
+    setStatus('错误: ' + e.message, 'error');
+  }
+}
+
+doPreview();
+</script>
+</body>
+</html>

@@ -57,3 +57,19 @@ md-convert readme.md --to txt
 - 链接和图片：仅保留文本/alt 文本
 - 代码块：保留原样，附加 `[语言]` 提示行
 - HTML 标签和水平分隔线：丢弃
+
+## Web 服务
+
+启动本地 Web 服务，在浏览器中编辑、预览和下载：
+
+```bash
+npm start
+```
+
+打开 <http://localhost:3000>，左侧编辑 Markdown，右侧实时预览 HTML，支持下载 HTML 和 TXT 文件。
+
+默认端口 3000，可通过 `PORT` 环境变量修改：
+
+```bash
+PORT=8080 npm start
+```
